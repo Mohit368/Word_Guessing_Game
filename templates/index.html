@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Word Guessing Game</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f4f7f6;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+        .card {
+            background: white;
+            padding: 2rem;
+            border-radius: 12px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 450px;
+            width: 100%;
+        }
+        .word-display {
+            font-size: 2.2rem;
+            letter-spacing: 0.5rem;
+            font-weight: bold;
+            margin: 1.5rem 0;
+            color: #2c3e50;
+        }
+        .hint {
+            background: #e8f4f8;
+            color: #2980b9;
+            padding: 8px 15px;
+            border-radius: 20px;
+            display: inline-block;
+            font-weight: 600;
+        }
+        .chances {
+            color: #e74c3c;
+            font-size: 1.1rem;
+            font-weight: bold;
+        }
+        input[type="text"] {
+            font-size: 1.2rem;
+            width: 50px;
+            text-align: center;
+            padding: 8px;
+            border: 2px solid #ccc;
+            border-radius: 6px;
+        }
+        button {
+            background: #27ae60;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        button:hover { background: #219150; }
+        .restart-btn { background: #3498db; margin-top: 10px; }
+        .restart-btn:hover { background: #2980b9; }
+        .message { margin-top: 15px; font-weight: 500; }
+    </style>
+</head>
+<body>
+    <div class="card">
+        <h1>Word Guessing Game</h1>
+        <div class="hint">HINT: {{ hint }}</div>
+
+        <div class="word-display">
+            {% for letter in display_word %}
+                {{ letter }}
+            {% endfor %}
+        </div>
+
+        <p class="chances">Remaining Chances: {{ chances }}</p>
+        <p>Guessed Letters: <strong>{{ user_guesses | join(', ') }}</strong></p>
+
+        {% if message %}
+            <p class="message">{{ message }}</p>
+        {% endif %}
+
+        {% if not game_over %}
+            <form method="POST">
+                <input type="hidden" name="action" value="guess">
+                <input type="text" name="guess" maxlength="1" autofocus required autocomplete="off">
+                <button type="submit">Guess Letter</button>
+            </form>
+        {% else %}
+            <form method="POST">
+                <input type="hidden" name="action" value="restart">
+                <button type="submit" class="restart-btn">Play Again</button>
+            </form>
+        {% endif %}
+    </div>
+</body>
+</html>
