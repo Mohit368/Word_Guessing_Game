@@ -1,95 +1,198 @@
 import random
+import os
+
 from flask import Flask, render_template, request, session, redirect, url_for
+from dotenv import load_dotenv
+import google.generativeai as genai
 
+# -----------------------------
+# Gemini AI Configuration
+# -----------------------------
+load_dotenv()
+
+API_KEY = os.getenv("GEMINI_API_KEY")
+
+if not API_KEY:
+    print("❌ GEMINI_API_KEY not found!")
+else:
+    print("✅ Gemini API Loaded Successfully")
+
+genai.configure(api_key=API_KEY)
+# for m in genai.list_models():
+#     if "generateContent" in m.supported_generation_methods:
+#         print(m.name)
+
+model = genai.GenerativeModel("gemini-flash-latest")
+
+# -----------------------------
+# Flask App
+# -----------------------------
 app = Flask(__name__)
-# Flask requires a secret key to sign session cookies securely
-app.secret_key = 'super-secret-key-change-this'
+app.secret_key = "super-secret-key-change-this"
 
-# Word Lists
+# -----------------------------
+# Categories
+# -----------------------------
 CATEGORIES = {
-    'vehicle': ['van','taxi','ambulance','bike','car','cycle','ship','helicopter','aeroplane'],
-    'animal': ['sheep','elephant','bear','deer','rabbit','cat','monkey','lion','zebra','tiger','wolf','dog'],
-    'vegetable': ['carrot','ladyfinger','potato','onion','tomato','ginger','garlic','cauliflower','mushroom','peas','brinjal','capsicum'],
-    'flower': ['rose','marigold','daisy','sunflower','tulip','dahlia','jasmine','iris','daffodil','peony','camellia','lily'],
-    'month': ['january','february','march','april','may','june','july','august','september','october','november','december'],
-    'color': ['purple','red','blue','pink','violet','green','white','black','orange','silver','yellow','maroon']
+    "vehicle": [
+        "van","taxi","ambulance","bike","car","cycle",
+        "ship","helicopter","aeroplane"
+    ],
+
+    "animal": [
+        "sheep","elephant","bear","deer","rabbit",
+        "cat","monkey","lion","zebra","tiger","wolf","dog"
+    ],
+
+    "vegetable": [
+        "carrot","ladyfinger","potato","onion","tomato",
+        "ginger","garlic","cauliflower","mushroom",
+        "peas","brinjal","capsicum"
+    ],
+
+    "flower": [
+        "rose","marigold","daisy","sunflower","tulip",
+        "dahlia","jasmine","iris","daffodil",
+        "peony","camellia","lily"
+    ],
+
+    "month": [
+        "january","february","march","april","may",
+        "june","july","august","september",
+        "october","november","december"
+    ],
+
+    "color": [
+        "purple","red","blue","pink","violet","green",
+        "white","black","orange","silver",
+        "yellow","maroon"
+    ]
 }
 
-def start_new_game():
-    category_name = random.choice(list(CATEGORIES.keys()))
-    word = random.choice(CATEGORIES[category_name])
-    
-    session['word'] = word
-    session['hint'] = f"It is a {category_name}"
-    session['user_guesses'] = []
-    session['chances'] = 5
-    session['game_over'] = False
-    session['won'] = False
+# -----------------------------
+# AI Function
+# -----------------------------
+def get_ai_information(word):
+    prompt = f"Tell me about {word} in simple English."
 
-@app.route('/', methods=['GET', 'POST'])
+    try:
+        response = model.generate_content(prompt)
+        return response.text
+
+    except Exception as e:
+        print("Gemini Error:", e)   # Print the real error in the terminal
+        return f"AI Error: {e}"
+
+# -----------------------------
+# Start New Game
+# -----------------------------
+def start_new_game():
+
+    category = random.choice(list(CATEGORIES.keys()))
+    word = random.choice(CATEGORIES[category])
+
+    session["word"] = word
+    session["hint"] = f"It is a {category}"
+    session["user_guesses"] = []
+    session["chances"] = 5
+    session["game_over"] = False
+    session["won"] = False
+
+# -----------------------------
+# Home
+# -----------------------------
+@app.route("/", methods=["GET", "POST"])
 def index():
-    # Initialize game if not already running
-    if 'word' not in session:
+
+    if "word" not in session:
         start_new_game()
 
     message = ""
-    
-    if request.method == 'POST':
-        action = request.form.get('action')
-        
-        if action == 'restart':
+    ai_info = ""
+
+    if request.method == "POST":
+
+        action = request.form.get("action")
+
+        # Restart Game
+        if action == "restart":
             start_new_game()
-            return redirect(url_for('index'))
-            
-        elif action == 'guess' and not session.get('game_over', False):
-            guess = request.form.get('guess', '').lower().strip()
-            
-            if guess and len(guess) == 1 and guess.isalpha():
-                user_guesses = session.get('user_guesses', [])
-                
-                if guess in user_guesses:
-                    message = f"You already guessed '{guess}'!"
+            return redirect(url_for("index"))
+
+        # Guess Letter
+        if action == "guess" and not session["game_over"]:
+
+            guess = request.form.get("guess", "").lower().strip()
+
+            if len(guess) == 1 and guess.isalpha():
+
+                guesses = session["user_guesses"]
+
+                if guess in guesses:
+
+                    message = f"You already guessed '{guess}'."
+
                 else:
-                    user_guesses.append(guess)
-                    session['user_guesses'] = user_guesses
-                    
-                    # Deduct a chance if wrong
-                    if guess not in session['word']:
-                        session['chances'] -= 1
-                        message = f"Wrong guess! '{guess}' is not in the word."
+
+                    guesses.append(guess)
+                    session["user_guesses"] = guesses
+
+                    if guess not in session["word"]:
+
+                        session["chances"] -= 1
+
+                        message = f"❌ '{guess}' is incorrect."
+
                     else:
-                        message = f"Good guess! '{guess}' is in the word."
+
+                        message = f"✅ '{guess}' is correct."
+
             else:
-                message = "Please enter a single valid letter."
 
-    # Check win/loss condition
-    word = session['word']
-    user_guesses = session.get('user_guesses', [])
-    
-    # Check if all letters have been guessed
-    won = all(letter in user_guesses for letter in word)
-    
+                message = "Enter one alphabet."
+
+    word = session["word"]
+
+    guesses = session["user_guesses"]
+
+    won = all(letter in guesses for letter in word)
+
     if won:
-        session['won'] = True
-        session['game_over'] = True
-        message = f"🎉 Congrats! You won! The word was '{word}'."
-    elif session['chances'] <= 0:
-        session['game_over'] = True
-        message = f"❌ Game Over! You ran out of chances. The word was '{word}'."
 
-    # Build display word (e.g., "c a _ r o _")
-    display_word = [letter if letter in user_guesses else '_' for letter in word]
+        session["won"] = True
+        session["game_over"] = True
+
+        message = f"🎉 Congratulations! You guessed '{word}'."
+
+        print("Generating AI Information...")
+
+        ai_info = get_ai_information(word)
+
+    elif session["chances"] <= 0:
+
+        session["game_over"] = True
+
+        message = f"❌ Game Over! The word was '{word}'."
+
+    display_word = [
+        letter if letter in guesses else "_"
+        for letter in word
+    ]
 
     return render_template(
-        'index.html',
-        hint=session['hint'],
+        "index.html",
+        hint=session["hint"],
         display_word=display_word,
-        user_guesses=session.get('user_guesses', []),
-        chances=session['chances'],
-        game_over=session.get('game_over', False),
-        won=session.get('won', False),
-        message=message
+        user_guesses=guesses,
+        chances=session["chances"],
+        message=message,
+        game_over=session["game_over"],
+        won=session["won"],
+        ai_info=ai_info
     )
 
-if __name__ == '__main__':
+# -----------------------------
+# Run
+# -----------------------------
+if __name__ == "__main__":
     app.run(debug=True)

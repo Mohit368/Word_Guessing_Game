@@ -43,6 +43,19 @@
             font-size: 1.1rem;
             font-weight: bold;
         }
+        .ai-card{
+    margin-top:20px;
+    padding:15px;
+    background:#eef7ff;
+    border-left:5px solid #3498db;
+    border-radius:10px;
+    text-align:left;
+}
+
+.ai-card h3{
+    margin-top:0;
+    color:#2c3e50;
+}
         input[type="text"] {
             font-size: 1.2rem;
             width: 50px;
@@ -96,6 +109,12 @@
                 <button type="submit" class="restart-btn">Play Again</button>
             </form>
         {% endif %}
+        {% if ai_info %}
+<div class="ai-card">
+    <h3>🤖 AI Information</h3>
+    <p style="white-space: pre-wrap;">{{ ai_info }}</p>
+</div>
+{% endif %}
     </div>
 </body>
 </html>
